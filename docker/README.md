@@ -13,10 +13,10 @@ requirement.
 | **macOS** | **No** | Apple silicon has no CUDA, and Docker cannot pass a GPU through on any Mac. |
 | **No NVIDIA GPU** | No | There is no CPU path worth running. A single mesh would take hours. |
 
-A Mac is not shut out of the workflow - only out of hosting the backend. Run the backend
-on a Linux or Windows machine, publish the port on your LAN with an API key set, and point
-the Unity client at it. That is also the better arrangement for a team: one GPU box, a
-licence key each.
+A Mac is not shut out of the workflow - only out of hosting the backend. Run the backend on
+a Linux or Windows machine, publish the port on your LAN, and point the Unity client at it.
+That is also the better arrangement for a team: one GPU box, everyone else's Unity pointed
+at the same URL.
 
 Minimum **16 GB of VRAM** for Hunyuan3D 2.0, **22 GB** for the 2.1 PBR backend. A card
 smaller than 16 GB cannot run either.
@@ -75,11 +75,18 @@ value picks a backend that cannot fit.
 To serve a LAN:
 
 1. Change the port mapping to `"0.0.0.0:8070:8070"`.
-2. Set `HY3DFORGE_API_KEYS` to one or more comma-separated keys.
-3. Set `allow_insecure: false` in `/workspace/config.yaml`.
+2. Either set `HY3DFORGE_API_KEYS` to one or more comma-separated keys and leave
+   `allow_insecure: false`, or - on a LAN you control - set `allow_insecure: true` and use
+   no keys.
 
-In that order. Without keys the service refuses to start on a non-loopback bind, which is
-the point: an open port is an open GPU.
+The service refuses to start on a non-loopback bind until one of those two is true, which is
+the point: an open port is an open GPU, on your electricity bill.
+
+Which of the two depends on the client. **The Hy3dForge Unity package sends no credentials**,
+so a backend serving it over a LAN wants `allow_insecure: true` on a network you trust - an
+office LAN or a VPN, not an address the internet can reach. API keys are there for anything
+else that talks to the API directly, and for a bind you cannot fully trust; if people need to
+work from outside, give them a VPN or an SSH tunnel rather than a public port.
 
 ## Common problems
 

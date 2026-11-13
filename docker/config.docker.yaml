@@ -1,0 +1,72 @@
+# Copied to /workspace/config.yaml on first run, then yours to edit - the container never
+# overwrites it again. Paths are absolute because /workspace is a mounted volume.
+
+artifacts_dir: /workspace/artifacts
+
+# Must be 0.0.0.0: a service bound to the container's loopback is unreachable from the
+# host. docker-compose publishes the port to the host's 127.0.0.1 only, so the service is
+# no more exposed than it would be running natively - which is what allow_insecure
+# acknowledges here.
+#
+# Change the published address in compose.yaml and that stops being true: set
+# HY3DFORGE_API_KEYS and put allow_insecure back to false before you do.
+host: 0.0.0.0
+port: 8070
+allow_insecure: true
+api_keys: []
+
+# Set to the usable VRAM of the card. Backend selection trusts this number, so an
+# optimistic value picks a backend that cannot fit.
+gpu_total_gib: 24.0
+
+backend_idle_timeout: 900
+
+retention:
+  max_age_days: 7
+  max_total_gib: 20
+  sweep_interval: 600
+
+backends:
+  - name: hy3d2
+    label: "Hunyuan3D 2.0"
+    repo_path: /workspace/backends/Hunyuan3D-2
+    repo_url: https://github.com/Alpsource/Hunyuan3D-2
+    repo_ref: main
+    python: /workspace/backends/Hunyuan3D-2/env/bin/python
+    worker: /opt/hy3dforge/workers/hy3d2_worker.py
+    port: 8071
+    vram_required_gib: 16.0
+    quality: 1
+    capabilities: [albedo, text]
+    startup_timeout: 600
+    args: ["--texgen-subfolder", "hunyuan3d-paint-v2-0-turbo"]
+    license: "Tencent Hunyuan 3D 2.0 Community License"
+    license_url: "https://github.com/Tencent/Hunyuan3D-2/blob/main/LICENSE"
+    license_notes:
+      - "Not licensed in the EU, the UK or South Korea. That covers generated output too,
+         so serving a user in those territories is outside the grant."
+      - "Above 1 million monthly active users you must request a separate licence from
+         hunyuan3d@tencent.com before exercising any rights."
+      - "Commercial use is otherwise permitted."
+
+  - name: hy3d21
+    label: "Hunyuan3D 2.1 (PBR)"
+    repo_path: /workspace/backends/Hunyuan3D-2.1
+    repo_url: https://github.com/Alpsource/Hunyuan3D-2.1
+    repo_ref: main
+    python: /workspace/backends/Hunyuan3D-2.1/env/bin/python
+    worker: /opt/hy3dforge/workers/hy3d21_worker.py
+    port: 8072
+    vram_required_gib: 22.0
+    quality: 2
+    capabilities: [albedo, pbr]
+    startup_timeout: 900
+    args: ["--max-num-view", "6", "--resolution", "512"]
+    license: "Tencent Hunyuan 3D 2.1 Community License"
+    license_url: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE"
+    license_notes:
+      - "Not licensed in the EU, the UK or South Korea. That covers generated output too,
+         so serving a user in those territories is outside the grant."
+      - "Above 1 million monthly active users you must request a separate licence from
+         hunyuan3d@tencent.com before exercising any rights."
+      - "Commercial use is otherwise permitted."

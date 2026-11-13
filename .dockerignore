@@ -1,0 +1,13 @@
+.git
+.github
+artifacts
+docs
+tests
+*.md
+!README.md
+__pycache__
+*.egg-info
+.pytest_cache
+.venv
+env
+config.yaml

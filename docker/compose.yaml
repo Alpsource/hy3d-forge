@@ -1,0 +1,44 @@
+# Run from the repository root:
+#
+#   docker compose -f docker/compose.yaml run --rm hy3dforge setup   # once, shows licences
+#   docker compose -f docker/compose.yaml up -d
+#
+# The first `setup` clones the backends and builds their virtualenvs. It takes the better
+# part of an hour and is the only interactive step. Model weights come down later, on the
+# first generation.
+
+services:
+  hy3dforge:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: hy3dforge:local
+    # Host loopback only. Change this to 0.0.0.0:8070 and the service is on your network:
+    # set HY3DFORGE_API_KEYS below and allow_insecure: false in /workspace/config.yaml
+    # before you do, or anyone who can reach the port can spend your GPU.
+    ports:
+      - "127.0.0.1:8070:8070"
+    volumes:
+      - hy3dforge-workspace:/workspace
+    environment:
+      # Uncomment once you have read the backends' licences, to make `up` self-installing.
+      # - HY3DFORGE_ACCEPT_LICENSES=1
+      # Comma-separated. Required if you publish the port beyond host loopback.
+      - HY3DFORGE_API_KEYS=${HY3DFORGE_API_KEYS:-}
+    shm_size: "8gb"
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  # A named volume rather than a bind mount: this holds ~40 GB of virtualenvs and weights,
+  # and Docker Desktop bind mounts on Windows and macOS are slow enough to matter at that
+  # size. `docker volume inspect hy3dforge_hy3dforge-workspace` says where it lives.
+  hy3dforge-workspace:

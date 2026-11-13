@@ -59,6 +59,7 @@ hy3d-forge/         this service                          (independent git repo)
 ├── src/hy3dforge/  router: config, registry, queue, API
 ├── workers/        one adapter script per backend, run inside that backend's venv
 ├── config.yaml     paths, ports, VRAM budget, selection policy
+├── docker/         image, compose file and container config
 └── artifacts/      per-job input and output files
 ```
 
@@ -84,6 +85,29 @@ It then clones each backend at its pinned `repo_ref`, runs that repo's own insta
 its virtualenv and compile its CUDA extensions, and verifies the result. Existing checkouts
 are detected and left untouched, so an already-working tree keeps working. Install a subset
 with `--backend hy3d2`, which is worth doing if you only have VRAM for the smaller model.
+
+### Docker
+
+A container removes the toolchain problem - the CUDA version, the Python version, the
+per-backend virtualenvs - on both Linux and Windows:
+
+```bash
+docker compose -f docker/compose.yaml build
+docker compose -f docker/compose.yaml run --rm hy3dforge setup   # shows the licences
+docker compose -f docker/compose.yaml up -d
+curl http://127.0.0.1:8070/healthz
+```
+
+It cannot remove the hardware requirement. **An NVIDIA card with 16 GB of VRAM is the
+floor** - Linux needs the NVIDIA Container Toolkit, Windows needs Docker Desktop on WSL2,
+and macOS cannot host a backend at all, because there is no CUDA on Apple silicon and no
+GPU passthrough. A Mac can still drive one over the network, which is the right shape for
+a team anyway: one GPU box, a key each.
+
+The image carries the router and a toolchain, about 8 GB. The backends install into a
+mounted volume on first run rather than being baked in, so a rebuild does not discard
+40 GB of virtualenvs and weights - and so no image of this project contains anyone else's
+model code. [docker/README.md](docker/README.md) has the detail.
 
 ### The backends' licences are not this project's to grant
 

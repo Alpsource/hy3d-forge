@@ -63,6 +63,16 @@ hy3d-forge/         this service                          (independent git repo)
 └── artifacts/      per-job input and output files
 ```
 
+## Requirements
+
+| What | Which |
+| --- | --- |
+| **Python** | **3.10 or newer.** Developed and tested on **3.10.12**; the Docker image uses Ubuntu 22.04's `python3.10`. The backends' own installers want 3.10+ as well, so one interpreter serves both. `pip` refuses an older one, and running from a checkout stops with a message naming the version rather than an ImportError from some dependency. |
+| **GPU** | An **NVIDIA** card. 16 GB of VRAM for Hunyuan3D 2.0, 22 GB for the 2.1 PBR backend. |
+| **OS** | Linux or Windows. A Mac cannot host a backend; it can drive one over the network, which is the arrangement to prefer anyway. |
+| **Toolchain** | `git`, and `nvcc` plus a C++ compiler, because the backends build CUDA extensions on first install. Docker supplies all of this. |
+| **Disk** | About 40 GB for both backends' virtualenvs and weights. |
+
 ## Setup
 
 ```bash
@@ -102,7 +112,7 @@ It cannot remove the hardware requirement. **An NVIDIA card with 16 GB of VRAM i
 floor** - Linux needs the NVIDIA Container Toolkit, Windows needs Docker Desktop on WSL2,
 and macOS cannot host a backend at all, because there is no CUDA on Apple silicon and no
 GPU passthrough. A Mac can still drive one over the network, which is the right shape for
-a team anyway: one GPU box, a key each.
+a team anyway: one GPU box, everyone else pointed at it.
 
 The image carries the router and a toolchain, about 8 GB. The backends install into a
 mounted volume on first run rather than being baked in, so a rebuild does not discard

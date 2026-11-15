@@ -49,3 +49,39 @@ def test_open_port_without_keys_is_refused(monkeypatch, tmp_path):
     (tmp_path / "config.yaml").write_text("host: 0.0.0.0\nbackends: []\n")
     message = str(_run(monkeypatch, "serve").code)
     assert "api_keys" in message
+
+
+def test_declared_minimum_python_matches_pyproject():
+    """The guard and the packaging metadata must agree, or one of them lies."""
+    import pathlib
+    import re
+
+    import hy3dforge
+
+    # Read it with a regex rather than tomllib, which is itself 3.11+ and so cannot be
+    # imported on the oldest interpreter this project claims to support.
+    root = pathlib.Path(hy3dforge.__file__).resolve().parents[2]
+    text = (root / "pyproject.toml").read_text()
+    declared = re.search(r'^requires-python\s*=\s*"([^"]+)"', text, re.M).group(1)
+    major, minor = hy3dforge.MIN_PYTHON
+    assert declared == f">={major}.{minor}", (
+        f"pyproject says {declared}, hy3dforge.MIN_PYTHON says {major}.{minor}"
+    )
+
+
+def test_old_python_is_refused_with_an_instruction(monkeypatch):
+    """Running from a source checkout on an old interpreter must name the cause.
+
+    pip refuses the install outright, but a checkout bypasses that, and the failure is
+    then an ImportError from some dependency that says nothing about Python versions.
+    """
+    import importlib
+    import sys
+
+    monkeypatch.setattr(sys, "version_info", (3, 9, 7, "final", 0))
+    monkeypatch.delitem(sys.modules, "hy3dforge", raising=False)
+    with pytest.raises(SystemExit) as caught:
+        importlib.import_module("hy3dforge")
+
+    message = str(caught.value)
+    assert "3.10" in message and "venv" in message

@@ -1,0 +1,8 @@
+# Line endings. docker/entrypoint.sh is copied into the image and run by the shell
+# there, so a CRLF checkout turns it into "cannot execute: required file not found" -
+# and Git for Windows converts to CRLF by default. Pin the files that have to stay LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.glb binary
+*.pdf binary

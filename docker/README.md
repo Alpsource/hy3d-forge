@@ -11,7 +11,7 @@ requirement.
 | **Linux + NVIDIA** | Yes | Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), then the commands below. |
 | **Windows + NVIDIA** | Yes | Docker Desktop with the WSL2 backend and a current NVIDIA driver. CUDA is passed through to WSL2; nothing extra to install inside it. |
 | **macOS** | **No** | Apple silicon has no CUDA, and Docker cannot pass a GPU through on any Mac. |
-| **No NVIDIA GPU** | No | There is no CPU path worth running. A single mesh would take hours. |
+| **No NVIDIA GPU** | No | Shape generation would run on the CPU, about 31x slower, but texturing cannot - the rasterizer is a CUDA extension - and no CPU backend is wired up. See [Running without an NVIDIA GPU](../README.md#running-without-an-nvidia-gpu). |
 
 A Mac is not shut out of the workflow - only out of hosting the backend. Run the backend on
 a Linux or Windows machine, publish the port on your LAN, and point the Unity client at it.

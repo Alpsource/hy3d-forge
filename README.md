@@ -68,7 +68,7 @@ hy3d-forge/         this service                          (independent git repo)
 | What | Which |
 | --- | --- |
 | **Python** | **3.10 or newer.** Developed and tested on **3.10.12**; the Docker image uses Ubuntu 22.04's `python3.10`. The backends' own installers want 3.10+ as well, so one interpreter serves both. `pip` refuses an older one, and running from a checkout stops with a message naming the version rather than an ImportError from some dependency. |
-| **GPU** | An **NVIDIA** card. 16 GB of VRAM for Hunyuan3D 2.0, 22 GB for the 2.1 PBR backend. |
+| **GPU** | An **NVIDIA** card. 16 GB of VRAM for Hunyuan3D 2.0, 22 GB for the 2.1 PBR backend. See [Running without an NVIDIA GPU](#running-without-an-nvidia-gpu) before concluding you are shut out. |
 | **OS** | Linux or Windows. A Mac cannot host a backend; it can drive one over the network, which is the arrangement to prefer anyway. |
 | **Toolchain** | `git`, and `nvcc` plus a C++ compiler, because the backends build CUDA extensions on first install. Docker supplies all of this. |
 | **Disk** | About 40 GB for both backends' virtualenvs and weights. |
@@ -150,6 +150,65 @@ They also force every user to fetch every backend, when most people want one. An
 virtualenv, compiled extensions and ~15 GB of weights are needed regardless, an installer has
 to exist either way - so it may as well do the cloning. `config.yaml` is the manifest, and
 `repo_ref` gives the same reproducibility a submodule pointer would.
+
+## Running without an NVIDIA GPU
+
+Short answer: the **Unity client** never needs a GPU, only the backend does. If you have a
+Mac, or a laptop with no NVIDIA card, point it at a backend running somewhere else and
+everything works normally. That is the arrangement to reach for first.
+
+If you want to run the model on the machine in front of you and it has no NVIDIA card, here
+is what is actually true, measured rather than assumed.
+
+**Shape generation runs on the CPU.** The pipeline takes a `device` argument and the volume
+decoders and surface extractors contain no CUDA code, so `device="cpu"` works. Measured on
+this project's sample barrel, 30 steps at octree 256, on a 32-core Xeon Gold 6246R:
+
+| Device | Time | Faces | Volume |
+| --- | --- | --- | --- |
+| Quadro RTX 6000 | **30 s** | 524,120 | 3.2877 |
+| CPU, Xeon Gold 6246R | **903 s** (15 minutes) | 524,392 | 3.2843 |
+
+About **31x slower** for a mesh that is the same to within 0.1% - the small
+difference is the GPU running fp16 where the CPU runs fp32. Rendered side by side they are
+indistinguishable. So this is a speed difference, not a quality one.
+
+Two caveats on that number. Torch used 16 threads, not all 32 cores, so a laptop with 8
+cores lands perhaps twice as slow again rather than four times. And the CPU mesh came out
+non-watertight where the GPU's was watertight, which is a marching-cubes tie-breaking
+difference rather than a visible one, but it is the sort of thing that matters if something
+downstream insists on a closed surface.
+
+**Texture generation does not run on the CPU, and cannot be made to without new code.**
+Both backends bake through `custom_rasterizer`, which is a `CUDAExtension` with a `.cu`
+kernel - it needs `nvcc` to build and a CUDA device to run. `mesh_render.py` implements
+exactly one raster mode and raises on anything else. There is no fallback to write around;
+somebody would have to write a rasterizer.
+
+So a CPU-only machine could produce untextured shape meshes, slowly. Whether that is worth
+having depends on what you are doing: for blocking out proportions it is fine, and for
+finished assets it is not.
+
+**This is not wired up today.** `hy3dforge` has no CPU backend: the workers read
+`torch.cuda` for their memory figures, backend selection filters on `vram_required_gib`
+against `gpu_total_gib`, and `setup` stops when `nvidia-smi` finds nothing. The measurement
+above says the path exists, not that the service offers it.
+
+### Apple silicon
+
+A Mac cannot host a backend as this project ships.
+
+PyTorch does have an `mps` device, and community forks of Hunyuan3D
+([Brainkeys](https://github.com/Brainkeys/Hunyuan3D-2.1-mac),
+[VladimirTalyzin](https://github.com/VladimirTalyzin/hunyuan3d-2.1-mac-rocm)) add
+`--device mps` and swap the CUDA rasterizer for a torch one, which is the part that
+otherwise makes texturing impossible. Those are third-party modifications of the model code,
+not tested here, and adopting one means taking on its maintenance.
+
+The **Neural Engine** is not a route to this. PyTorch's `mps` backend targets the GPU
+through Metal; reaching the ANE means converting a model with Core ML and accepting its
+layer and precision restrictions, which nobody has done for these checkpoints. Using a Mac's
+GPU through MPS is the only plausible path, and it is not the Neural Engine.
 
 ## Using it
 

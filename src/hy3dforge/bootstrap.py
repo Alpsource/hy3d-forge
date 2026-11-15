@@ -188,8 +188,11 @@ def preflight(settings: Settings, selected: List[BackendConfig]) -> List[str]:
     vram = _gpu_total_gib()
     if vram is None:
         fatal.append(
-            "nvidia-smi reported no GPU. These backends need an NVIDIA card with CUDA, and "
-            "there is no CPU path worth running - a mesh would take hours."
+            "nvidia-smi reported no GPU. These backends need an NVIDIA card with CUDA. "
+            "Shape generation does run on a CPU - about 31x slower, so 15 minutes "
+            "for one mesh on a 32-core workstation - but texturing cannot, because the "
+            "rasterizer is a CUDA extension, and this service exposes no CPU backend. "
+            "Run the backend on a machine with an NVIDIA card and point Unity at it."
         )
     elif vram + 0.5 < settings.gpu_total_gib:
         # Selection trusts the config, so an optimistic value picks a backend that cannot

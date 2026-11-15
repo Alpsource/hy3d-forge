@@ -4,6 +4,29 @@ Versions follow [semantic versioning](https://semver.org). The HTTP API carries 
 version in the path (`/v1`); a breaking change there would mean `/v2` alongside it, not a
 silent change under the same route.
 
+## Unreleased
+
+Aimed at a first install on a machine that has never run this before, on Windows in
+particular.
+
+- **`hy3dforge fetch`** downloads the model weights before the first job instead of during
+  it. It runs inside each backend's own virtualenv, resumes an interrupted download, and
+  checks that what it asked for arrived - an interrupted checkpoint directory is worse than
+  no directory, because the loader reads its existence as proof the weights are there.
+  What to fetch is declared per backend under `models:` in `config.yaml`, since the
+  checkpoint a worker loads is decided by that backend's `args`.
+- **The Docker image was missing `wget`**, which Hunyuan3D 2.1's installer uses to fetch the
+  RealESRGAN weights under `set -e`. Installing that backend in a container failed at the
+  last step, after building its virtualenv. Added, with `U2NET_HOME` moved into the volume
+  so the background-removal model survives a rebuild too.
+- **`.gitattributes` pins line endings to LF.** Git for Windows converts to CRLF by default,
+  which turns `docker/entrypoint.sh` into a container that will not start.
+- **`setup` refuses native Windows with an explanation.** The backends ship a bash installer
+  and a Unix virtualenv layout, so it cannot work; saying which of Docker Desktop or WSL2 to
+  use is better than `bash: not found` after a part-finished install.
+- README: install steps for Docker on Windows and on Linux, including installing Docker
+  itself, and a section on where the weights go and how to get them in advance.
+
 ## 1.1.0
 
 The Unity editor client has moved out of this repository. It is sold separately on the Unity

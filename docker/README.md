@@ -23,6 +23,11 @@ smaller than 16 GB cannot run either.
 
 ## Install
 
+Installing Docker itself - the NVIDIA driver, WSL2 and Docker Desktop on Windows, Docker
+Engine and the NVIDIA Container Toolkit on Linux - is step by step in the main
+[README](../README.md#install). This page assumes `docker run --rm --gpus all
+nvidia/cuda:12.6.3-base-ubuntu22.04 nvidia-smi` already prints your card.
+
 ```bash
 git clone https://github.com/Alpsource/hy3d-forge
 cd hy3d-forge
@@ -33,6 +38,10 @@ docker compose -f docker/compose.yaml build
 # Install the backends. Shows each one's licence and asks you to accept it, then clones
 # the repository and builds its virtualenv. Allow most of an hour.
 docker compose -f docker/compose.yaml run --rm hy3dforge setup
+
+# Download the weights now rather than during the first generation. Optional, ~15 GB,
+# resumable; add --with-optional for the 14.5 GB text-to-image model.
+docker compose -f docker/compose.yaml run --rm hy3dforge fetch
 
 # Serve.
 docker compose -f docker/compose.yaml up -d
@@ -61,7 +70,7 @@ Everything that must survive a rebuild is in the `hy3dforge-workspace` volume:
 | --- | --- | --- |
 | `/workspace/config.yaml` | Your config. Written on first run, never overwritten after. | - |
 | `/workspace/backends/` | The cloned backends and their virtualenvs. | 8 GB each |
-| `/workspace/cache/` | Model weights, downloaded on first generation. | 10-20 GB |
+| `/workspace/cache/` | Model weights, by `fetch` or on first generation. | 20-35 GB |
 | `/workspace/artifacts/` | Generated meshes, swept by the retention policy. | up to `max_total_gib` |
 
 `docker volume inspect hy3dforge_hy3dforge-workspace` prints the host path. Editing
@@ -95,7 +104,10 @@ work from outside, give them a VPN or an SSH tunnel rather than a public port.
 | `No NVIDIA device is visible inside the container` | The NVIDIA Container Toolkit is missing, or you ran plain `docker run` without `--gpus all`. |
 | `setup` fails compiling `custom_rasterizer` | Out of disk in the volume. Each backend needs ~20 GB including weights. |
 | Backend starts, every job fails with CUDA OOM | `gpu_total_gib` is higher than the card really has, so a backend too large for it was selected. |
-| First generation hangs for many minutes | Weights are downloading. Watch `docker compose -f docker/compose.yaml logs -f`. |
+| First generation hangs for many minutes | Weights are downloading. Watch `docker compose -f docker/compose.yaml logs -f`, or run `fetch` beforehand next time. |
+| `exec /usr/local/bin/entrypoint.sh: no such file or directory` | The repository was checked out with CRLF line endings on Windows. `.gitattributes` pins them to LF; a clone made before it was added needs `git rm --cached -r . && git reset --hard`. |
+| A backend is killed without a message, on Windows | WSL2 defaults to half the host's RAM. Put `[wsl2]` / `memory=24GB` in `%UserProfile%\.wslconfig`, then `wsl --shutdown`. |
+| `no space left on device` during `setup`, on Windows | The volume lives in the WSL2 disk on `C:`. Move it: Docker Desktop -> Settings -> Resources -> Advanced -> Disk image location. |
 
 ## Why the backends are not in the image
 

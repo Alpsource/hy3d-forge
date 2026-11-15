@@ -69,11 +69,139 @@ hy3d-forge/         this service                          (independent git repo)
 | --- | --- |
 | **Python** | **3.10 or newer.** Developed and tested on **3.10.12**; the Docker image uses Ubuntu 22.04's `python3.10`. The backends' own installers want 3.10+ as well, so one interpreter serves both. `pip` refuses an older one, and running from a checkout stops with a message naming the version rather than an ImportError from some dependency. |
 | **GPU** | An **NVIDIA** card. 16 GB of VRAM for Hunyuan3D 2.0, 22 GB for the 2.1 PBR backend. See [Running without an NVIDIA GPU](#running-without-an-nvidia-gpu) before concluding you are shut out. |
-| **OS** | Linux or Windows. A Mac cannot host a backend; it can drive one over the network, which is the arrangement to prefer anyway. |
+| **OS** | Linux, or Windows through Docker or WSL2 - the backends ship Linux installers only, and `hy3dforge setup` says so rather than failing halfway. A Mac cannot host a backend; it can drive one over the network, which is the arrangement to prefer anyway. |
 | **Toolchain** | `git`, and `nvcc` plus a C++ compiler, because the backends build CUDA extensions on first install. Docker supplies all of this. |
-| **Disk** | About 40 GB for both backends' virtualenvs and weights. |
+| **Disk** | About 50 GB for both backends' virtualenvs and weights. [Where it goes](#the-weights-and-getting-them-in-advance), and how to put it somewhere else. |
 
-## Setup
+## Install
+
+Two routes to the same service.
+
+| Host | Docker | Native |
+| --- | --- | --- |
+| **Linux + NVIDIA** | works | works |
+| **Windows + NVIDIA** | works | no - see below |
+| **macOS** | no, there is no CUDA on Apple silicon | no |
+
+Docker is the shorter road on both systems: the CUDA toolchain, the Python version and the
+two incompatible virtualenvs are all inside the image, and the only thing you install by
+hand is Docker. Go native if you mean to edit the backends.
+
+On Windows, Docker is not merely the recommendation. Both backend repositories ship a
+single `scripts/install_linux.sh` and expect a Unix virtualenv layout (`env/bin/python`),
+so `hy3dforge setup` stops on native Windows with that explanation instead of failing
+halfway through with `bash: not found`. Inside Docker or WSL2 they are ordinary Linux
+installs, which is why those are the two supported ways to run this on Windows.
+
+### Docker on Windows
+
+1. **Update the NVIDIA driver** from nvidia.com. The driver is the only CUDA component
+   Windows needs - WSL2 gets CUDA through it, and installing a CUDA toolkit on the host
+   does nothing for containers.
+
+2. **Enable WSL2.** In PowerShell as Administrator:
+
+   ```powershell
+   wsl --install
+   ```
+
+   Reboot when it asks.
+
+3. **Install Docker Desktop** from docker.com, leaving *Use WSL 2 based engine* ticked.
+   Start it and wait for the whale icon to say **Engine running**.
+
+4. **Check the GPU reaches a container.** Nothing after this works if this does not:
+
+   ```powershell
+   docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu22.04 nvidia-smi
+   ```
+
+   It should print your card. If it prints an error about the NVIDIA driver, fix that
+   before going on - the problem is the host, not this project.
+
+5. **Install Git for Windows** from git-scm.com, then, in PowerShell:
+
+   ```powershell
+   git clone https://github.com/Alpsource/hy3d-forge
+   cd hy3d-forge
+
+   docker compose -f docker/compose.yaml build                        # ~8 GB, a few minutes
+   docker compose -f docker/compose.yaml run --rm hy3dforge setup     # shows the licences
+   docker compose -f docker/compose.yaml run --rm hy3dforge fetch     # weights, ~15 GB
+   docker compose -f docker/compose.yaml up -d
+
+   curl.exe http://127.0.0.1:8070/healthz
+   # {"status":"ok","version":"1.1.0"}
+   ```
+
+   `setup` takes most of an hour: it clones each backend and builds its virtualenv,
+   compiling CUDA extensions on the way. `fetch` is optional and downloads the model
+   weights now rather than during your first generation - see
+   [The weights](#the-weights-and-getting-them-in-advance).
+
+Then point the Unity client's **URL** at `http://127.0.0.1:8070` and generate something.
+
+Two things that catch people on Windows and nowhere else:
+
+- **Disk.** Everything lands in a Docker volume inside the WSL2 virtual disk on `C:`, and
+  it wants about 50 GB. To put it elsewhere: Docker Desktop → Settings → Resources →
+  Advanced → *Disk image location*.
+- **Memory.** WSL2 helps itself to half your RAM, which is not always enough to load these
+  models. If a backend dies without a message, create `%UserProfile%\.wslconfig`:
+
+  ```ini
+  [wsl2]
+  memory=24GB
+  ```
+
+  then `wsl --shutdown` and start Docker Desktop again.
+
+### Docker on Linux
+
+Install **Docker Engine** with your distribution's instructions at
+[docs.docker.com/engine/install](https://docs.docker.com/engine/install) - take them from
+there rather than from `apt install docker.io`, because the official packages include the
+`docker compose` plugin this project's commands use. Then:
+
+```bash
+sudo usermod -aG docker "$USER" && newgrp docker    # so docker needs no sudo
+```
+
+Then the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),
+which is what lets a container see the card. On Debian or Ubuntu:
+
+```bash
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
+  | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -s -L https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+  | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
+  | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+sudo apt update && sudo apt install -y nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+
+# the same check as on Windows
+docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu22.04 nvidia-smi
+```
+
+Then:
+
+```bash
+git clone https://github.com/Alpsource/hy3d-forge && cd hy3d-forge
+docker compose -f docker/compose.yaml build
+docker compose -f docker/compose.yaml run --rm hy3dforge setup
+docker compose -f docker/compose.yaml run --rm hy3dforge fetch
+docker compose -f docker/compose.yaml up -d
+curl http://127.0.0.1:8070/healthz
+```
+
+[docker/README.md](docker/README.md) covers what lives in the volume, how to serve a LAN
+and what the usual failures mean.
+
+### Native, on Linux
+
+Needs `git`, Python 3.10+, a C++ toolchain and `nvcc` matching your driver, because the
+backends compile CUDA extensions during install.
 
 ```bash
 git clone https://github.com/Alpsource/hy3d-forge && cd hy3d-forge
@@ -82,44 +210,76 @@ pip install -e ".[dev]"
 cp config.example.yaml config.yaml
 
 hy3dforge setup          # clones and installs the backends declared in config.yaml
+hy3dforge fetch          # optional: download the weights now instead of mid-job
 hy3dforge serve
 ```
 
 `setup` first checks the machine: without `git` or a GPU that `nvidia-smi` can see it stops
-immediately rather than part-way through a download, and it warns about a missing `nvcc`, too
-little disk, or a `gpu_total_gib` larger than the card actually has. That last one is the
-common mistake - the shipped config says 24, and backend selection trusts it, so leaving it
-alone on a smaller card picks a backend that cannot load.
+immediately rather than part-way through a download, and it warns about a missing `nvcc`,
+too little disk, or a `gpu_total_gib` larger than the card actually has. That last one is
+the common mistake - the shipped config says 24, and backend selection trusts it, so
+leaving it alone on a smaller card picks a backend that cannot load.
 
-It then clones each backend at its pinned `repo_ref`, runs that repo's own installer to build
-its virtualenv and compile its CUDA extensions, and verifies the result. Existing checkouts
-are detected and left untouched, so an already-working tree keeps working. Install a subset
-with `--backend hy3d2`, which is worth doing if you only have VRAM for the smaller model.
+It then clones each backend at its pinned `repo_ref`, runs that repo's own installer to
+build its virtualenv and compile its CUDA extensions, and verifies the result. Existing
+checkouts are detected and left untouched, so an already-working tree keeps working.
+Install a subset with `--backend hy3d2`, which is worth doing if you only have VRAM for
+the smaller model.
 
-### Docker
+### Native, inside WSL2 on Windows
 
-A container removes the toolchain problem - the CUDA version, the Python version, the
-per-backend virtualenvs - on both Linux and Windows:
+An Ubuntu WSL2 distribution is Linux, so the steps above are the steps. Install the
+CUDA toolkit *for WSL* rather than the normal Linux one, keep the repository inside the
+Linux filesystem (`~/hy3d-forge`, not `/mnt/c/...`, where the I/O is far slower), and
+reach the service from Windows at `http://127.0.0.1:8070` as usual - WSL2 forwards
+localhost both ways.
+
+## The weights, and getting them in advance
+
+**Nothing is downloaded into the repository.** The checkouts hold code; the weights go to
+caches in your home directory, so deleting and re-cloning a backend does not cost you
+another 15 GB. One exception: Hunyuan3D 2.1's installer puts `RealESRGAN_x4plus.pth`
+(67 MB) inside its own checkout, because that is where its code looks for it.
+
+| What | Where it lands | Rough size |
+| --- | --- | --- |
+| 2.0 shape, delighting, paint | `~/.cache/hy3dgen/tencent/Hunyuan3D-2/` | 15 GB |
+| 2.1 shape | `~/.cache/hy3dgen/tencent/Hunyuan3D-2.1/` | 7 GB |
+| 2.1 PBR paint, DINOv2 | `~/.cache/huggingface/` | 11 GB |
+| Background removal (u2net) | `~/.u2net/` | 176 MB |
+| Text-to-image, only for prompt jobs | `~/.cache/huggingface/` | 14.5 GB |
+
+On Windows that home directory is the one inside the container or WSL2, not `C:\Users`.
+Under Docker all of it is in the `hy3dforge-workspace` volume, which is why a rebuild of
+the image does not re-download anything. Elsewhere, `HY3DGEN_MODELS` and `HF_HOME` move
+the first two and the third: set both if your home partition is small.
+
+By default a backend fetches its weights the first time it loads a pipeline, which means
+the first generation sits there for twenty minutes with no progress to show for it -
+usually in front of whoever you are demonstrating it to. So:
 
 ```bash
-docker compose -f docker/compose.yaml build
-docker compose -f docker/compose.yaml run --rm hy3dforge setup   # shows the licences
-docker compose -f docker/compose.yaml up -d
-curl http://127.0.0.1:8070/healthz
+hy3dforge fetch                       # both backends
+hy3dforge fetch --backend hy3d2       # just one
+hy3dforge fetch --with-optional       # include the 14.5 GB text-to-image model
 ```
 
-It cannot remove the hardware requirement. **An NVIDIA card with 16 GB of VRAM is the
-floor** - Linux needs the NVIDIA Container Toolkit, Windows needs Docker Desktop on WSL2,
-and macOS cannot host a backend at all, because there is no CUDA on Apple silicon and no
-GPU passthrough. A Mac can still drive one over the network, which is the right shape for
-a team anyway: one GPU box, everyone else pointed at it.
+It runs inside each backend's own virtualenv, prints real progress bars, resumes what was
+interrupted, and is safe to repeat - already-complete files are left alone. It also checks
+that what it asked for actually arrived, because a half-finished checkpoint directory is
+worse than an empty one: the loader takes the directory's existence as proof the weights
+are there and will not download the rest.
 
-The image carries the router and a toolchain, about 8 GB. The backends install into a
-mounted volume on first run rather than being baked in, so a rebuild does not discard
-40 GB of virtualenvs and weights - and so no image of this project contains anyone else's
-model code. [docker/README.md](docker/README.md) has the detail.
+What it fetches is declared per backend in `config.yaml`, which is what makes it exact:
+the paint subfolder a worker loads is set by that backend's `args`, so only the config
+knows which of the several checkpoints in a repository this install actually needs.
 
-### The backends' licences are not this project's to grant
+A machine that has already generated something has these weights in the Hugging Face cache
+rather than under `HY3DGEN_MODELS`, and `fetch` will pull the 2.0 ones again to put them
+where loading finds them without a network call. Fresh machines - the case this is for -
+download once.
+
+## The backends' licences are not this project's to grant
 
 Before cloning a backend, `setup` prints that backend's licence, its URL and the restrictions
 worth knowing, and will not continue until you type `accept`. A scripted install must pass

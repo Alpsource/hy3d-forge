@@ -204,6 +204,22 @@ def preflight(settings: Settings, selected: List[BackendConfig]) -> List[str]:
             settings.gpu_total_gib, vram, vram)
 
     building = [b for b in selected if not b.python.exists()]
+
+    if building and sys.platform == "win32":
+        # Nothing in hy3dforge is Unix-only; the backends are. Both ship a single
+        # scripts/install_linux.sh, and both put their interpreter at env/bin/python,
+        # which is not where a Windows virtualenv puts it. Rather than let that fail
+        # halfway as "bash: not found", say it here, where there is room to say what to
+        # do instead - and only when a virtualenv actually has to be built, so someone
+        # who has built one by hand and pointed the config at it is not blocked.
+        fatal.append(
+            "Windows: the backends install through a bash script and expect a Unix "
+            "virtualenv layout, so `hy3dforge setup` cannot build them here. Use Docker "
+            "Desktop with the WSL2 backend (docker/README.md) - that is the supported "
+            "Windows path and needs no toolchain of its own - or run this inside WSL2, "
+            "where it is an ordinary Linux install."
+        )
+
     if building and shutil.which("nvcc") is None:
         logger.warning(
             "nvcc is not on PATH, and %s still need their virtualenv built. They compile "

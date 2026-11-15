@@ -282,3 +282,21 @@ def test_short_disk_warns(tmp_path, monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         assert preflight(settings, settings.backends) == []
     assert "GiB free" in caplog.text
+
+
+def test_native_windows_is_refused_with_somewhere_to_go(tmp_path, monkeypatch):
+    """The backends ship a bash installer and a Unix venv layout. Say so, not "bash: not found"."""
+    monkeypatch.setattr("hy3dforge.bootstrap.sys.platform", "win32")
+    settings = preflight_settings(tmp_path)
+    problems = preflight(settings, settings.backends)
+    assert any("WSL2" in p and "Docker" in p for p in problems)
+
+
+def test_windows_does_not_block_a_virtualenv_someone_built_by_hand(tmp_path, monkeypatch):
+    """Only the build is Unix-only. A backend already pointed at a working interpreter is fine."""
+    monkeypatch.setattr("hy3dforge.bootstrap.sys.platform", "win32")
+    settings = preflight_settings(tmp_path)
+    built = settings.backends[0].python
+    built.parent.mkdir(parents=True)
+    built.touch()
+    assert preflight(settings, settings.backends) == []

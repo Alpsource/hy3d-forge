@@ -8,10 +8,36 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import List
+from typing import List, Literal
 
 import yaml
 from pydantic import BaseModel, Field
+
+
+class ModelSpec(BaseModel):
+    """Weights a backend pulls on its own, declared so they can be pulled in advance.
+
+    `hy3dforge fetch` downloads these before the first job, which is the difference
+    between a first generation that takes two minutes and one that appears to hang for
+    twenty while fifteen gigabytes arrive with no progress bar in sight.
+
+    `into` has to match where the backend's loader looks, or the download is wasted:
+
+      hub      the Hugging Face cache ($HF_HOME). Anything loaded through diffusers'
+               `from_pretrained` or a bare `snapshot_download` ends up here.
+      hy3dgen  $HY3DGEN_MODELS/<repo>/, which both backends' `smart_load_model` checks
+               before it contacts the network. Weights placed there are found locally
+               and nothing is downloaded at load time at all.
+    """
+
+    repo: str
+    # Empty means the whole repository. Narrow this: a checkpoint folder often holds the
+    # same weights as .ckpt and .safetensors, fp32 and fp16, and a job loads one of them.
+    patterns: List[str] = Field(default_factory=list)
+    into: Literal["hub", "hy3dgen"] = "hub"
+    # Skipped unless --with-optional, for weights only some jobs need.
+    optional: bool = False
+    note: str = ""
 
 
 class BackendConfig(BaseModel):
@@ -32,6 +58,9 @@ class BackendConfig(BaseModel):
     startup_timeout: float = 600.0
     # Extra CLI flags handed to the worker script, e.g. ["--texgen-subfolder", "..."]
     args: List[str] = Field(default_factory=list)
+    # Weights `hy3dforge fetch` pulls before the first job. Declared rather than guessed:
+    # the subfolder a worker loads is set by `args` above, so only the config knows.
+    models: List[ModelSpec] = Field(default_factory=list)
     # Shown and acknowledged before `hy3dforge setup` clones this backend on someone's
     # behalf. The model weights carry their own terms, which are not this project's to
     # grant: whoever runs the backend is the licensee, so they have to see them first.

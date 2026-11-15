@@ -40,6 +40,24 @@ backends:
     capabilities: [albedo, text]
     startup_timeout: 600
     args: ["--texgen-subfolder", "hunyuan3d-paint-v2-0-turbo"]
+
+    # What `hy3dforge fetch` downloads before the first job, so that job does not spend
+    # twenty minutes looking like a hang. `into: hy3dgen` places them at the path hy3dgen's
+    # own loader checks before it calls Hugging Face, so loading then touches no network.
+    # The patterns are narrow on purpose: this checkpoint folder also holds fp32 and .ckpt
+    # copies of the same weights, and the worker asks for the fp16 safetensors.
+    models:
+      - repo: tencent/Hunyuan3D-2
+        into: hy3dgen
+        patterns:
+          - "hunyuan3d-dit-v2-0/config.yaml"
+          - "hunyuan3d-dit-v2-0/model.fp16.safetensors"
+          - "hunyuan3d-delight-v2-0/*"
+          - "hunyuan3d-paint-v2-0-turbo/*"      # must match --texgen-subfolder above
+        note: "shape, delighting and paint - about 15 GB"
+      - repo: Tencent-Hunyuan/HunyuanDiT-v1.1-Diffusers-Distilled
+        optional: true
+        note: "text-to-image, ~14.5 GB, only for prompt jobs; fetch --with-optional"
     license: "Tencent Hunyuan 3D 2.0 Community License"
     license_url: "https://github.com/Tencent/Hunyuan3D-2/blob/main/LICENSE"
     license_notes:
@@ -62,6 +80,24 @@ backends:
     capabilities: [albedo, pbr]
     startup_timeout: 900
     args: ["--max-num-view", "6", "--resolution", "512"]
+
+    # 2.1 splits its weights three ways: the shape checkpoint is found on disk, the paint
+    # pipeline is loaded through diffusers so it lands in the Hugging Face cache, and the
+    # PBR unet conditions on DINOv2, which is a separate repository. RealESRGAN is not here
+    # because the backend's own installer downloads it into the checkout.
+    models:
+      - repo: tencent/Hunyuan3D-2.1
+        into: hy3dgen
+        patterns:
+          - "hunyuan3d-dit-v2-1/config.yaml"
+          - "hunyuan3d-dit-v2-1/model.fp16.ckpt"
+        note: "shape, about 7 GB"
+      - repo: tencent/Hunyuan3D-2.1
+        patterns: ["hunyuan3d-paintpbr-v2-1/*"]
+        note: "PBR paint, about 6.5 GB"
+      - repo: facebook/dinov2-giant
+        patterns: ["*.json", "*.safetensors"]
+        note: "image features for the PBR unet, about 4.5 GB"
     license: "Tencent Hunyuan 3D 2.1 Community License"
     license_url: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE"
     license_notes:

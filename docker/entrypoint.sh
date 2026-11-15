@@ -62,6 +62,10 @@ MSG
         shift
         exec hy3dforge setup --config "$CONFIG" "$@"
         ;;
+    fetch)
+        shift
+        exec hy3dforge fetch --config "$CONFIG" "$@"
+        ;;
     shell)
         exec /bin/bash
         ;;

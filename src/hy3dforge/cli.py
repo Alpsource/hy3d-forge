@@ -12,19 +12,24 @@ from . import __version__
 from .api import create_app
 from .bootstrap import setup
 from .config import load_settings
+from .fetch import fetch
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hy3dforge")
     parser.add_argument("--version", action="version",
                         version=f"hy3dforge {__version__}")
-    parser.add_argument("command", choices=["serve", "setup"], nargs="?", default="serve")
+    parser.add_argument("command", choices=["serve", "setup", "fetch"], nargs="?",
+                        default="serve")
     parser.add_argument("-c", "--config", default=None, help="path to config.yaml")
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--log-level", default="info")
     parser.add_argument("--backend", action="append", dest="backends",
-                        help="setup: only this backend (repeatable)")
+                        help="setup/fetch: only this backend (repeatable)")
+    parser.add_argument("--with-optional", action="store_true",
+                        help="fetch: include weights only some jobs need, such as the "
+                             "14.5 GB text-to-image model")
     parser.add_argument("--accept-licenses", action="store_true",
                         help="setup: accept the backends' third-party licences without "
                              "prompting, for a scripted install")
@@ -43,6 +48,9 @@ def main() -> None:
 
     if args.command == "setup":
         raise SystemExit(setup(settings, args.backends, args.accept_licenses))
+
+    if args.command == "fetch":
+        raise SystemExit(fetch(settings, args.backends, args.with_optional))
 
     if args.host:
         settings.host = args.host

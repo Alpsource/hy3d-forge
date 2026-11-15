@@ -24,9 +24,13 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # python3.10 is Ubuntu 22.04's default, which is what the backends are pinned against.
 # libgl1/libglib2.0-0 are OpenCV's, libgomp1 is used by the mesh libraries, and
 # libsm6/libxext6 are pulled in by trimesh's viewers even when nothing displays.
+#
+# wget is not for this image's own use: Hunyuan3D-2.1's installer fetches the RealESRGAN
+# weights with it, under `set -e`, so without wget that install dies at the last step
+# having already built an eight-gigabyte virtualenv.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-venv python3-dev python3-pip \
-        git git-lfs build-essential ninja-build cmake curl ca-certificates \
+        git git-lfs build-essential ninja-build cmake curl wget ca-certificates \
         libgl1 libglib2.0-0 libgomp1 libsm6 libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -47,10 +51,14 @@ RUN pip install --no-cache-dir .
 #   backends/  the cloned repositories and their virtualenvs
 #   cache/     model weights, tens of gigabytes, downloaded on first use
 #   artifacts/ generated meshes
+# U2NET_HOME is here with the rest: rembg downloads its 176 MB background-removal model
+# on first use, and its default is $HOME/.u2net, which is in the container layer rather
+# than the volume - so every rebuild would fetch it again.
 ENV HY3DFORGE_HOME=/workspace \
     HY3DGEN_MODELS=/workspace/cache/hy3dgen \
     HF_HOME=/workspace/cache/huggingface \
     TORCH_HOME=/workspace/cache/torch \
+    U2NET_HOME=/workspace/cache/u2net \
     HY3DFORGE_CONFIG=/workspace/config.yaml
 RUN mkdir -p /workspace/backends /workspace/cache /workspace/artifacts
 

@@ -2,7 +2,7 @@
 
 import sys
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # Minimum supported interpreter. pyproject's requires-python stops pip from installing on
 # anything older, but it says nothing about running from a source checkout - and there the

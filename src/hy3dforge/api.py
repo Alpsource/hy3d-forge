@@ -73,10 +73,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.state.registry = registry
     app.state.queue = queue
 
-    @app.get("/healthz")
-    async def healthz():
+    @app.get("/health")
+    async def health():
         # Open, so a load balancer can probe it. The version is here rather than behind
         # auth because "which build is that box running" is the first support question.
+        # Deliberately not the Kubernetes-flavoured `/healthz`: several Google Cloud front
+        # ends reserve that name for their own proxy and answer it themselves, so the
+        # service looks dead from outside while it is serving /v1 happily.
         return {"status": "ok", "version": __version__}
 
     @app.get("/v1/backends", response_model=List[BackendInfo], dependencies=[auth])

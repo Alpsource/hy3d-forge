@@ -68,7 +68,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 8070
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8070/healthz || exit 1
+    CMD curl -fsS http://127.0.0.1:8070/health || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["serve"]

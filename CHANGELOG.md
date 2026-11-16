@@ -4,10 +4,16 @@ Versions follow [semantic versioning](https://semver.org). The HTTP API carries 
 version in the path (`/v1`); a breaking change there would mean `/v2` alongside it, not a
 silent change under the same route.
 
-## Unreleased
+## 1.2.0
 
 Aimed at a first install on a machine that has never run this before, on Windows in
 particular.
+
+**Breaking: the health endpoint moved from `/healthz` to `/health`.** `healthz` is the
+Kubernetes convention, and that is the problem: several Google Cloud front ends claim the
+name for their own proxy, which answers it instead of passing it through. `/health` is not
+spoken for. Nothing else moved - the `/v1` contract is untouched - but a probe or monitor
+pointing at the old path needs updating, and the Unity client checks the new one.
 
 - **`hy3dforge fetch`** downloads the model weights before the first job instead of during
   it. It runs inside each backend's own virtualenv, resumes an interrupted download, and

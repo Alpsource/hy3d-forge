@@ -19,9 +19,9 @@ def build_client(tmp_path):
     return TestClient(create_app(settings))
 
 
-def test_healthz(tmp_path):
+def test_health(tmp_path):
     with build_client(tmp_path) as client:
-        body = client.get("/healthz").json()
+        body = client.get("/health").json()
     assert body["status"] == "ok"
     # Unauthenticated on purpose: "which build is that box running" is the first support
     # question, and a probe should not need a key to answer it.

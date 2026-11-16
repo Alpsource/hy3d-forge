@@ -130,8 +130,8 @@ installs, which is why those are the two supported ways to run this on Windows.
    docker compose -f docker/compose.yaml run --rm hy3dforge fetch     # weights, ~15 GB
    docker compose -f docker/compose.yaml up -d
 
-   curl.exe http://127.0.0.1:8070/healthz
-   # {"status":"ok","version":"1.1.0"}
+   curl.exe http://127.0.0.1:8070/health
+   # {"status":"ok","version":"1.2.0"}
    ```
 
    `setup` takes most of an hour: it clones each backend and builds its virtualenv,
@@ -192,7 +192,7 @@ docker compose -f docker/compose.yaml build
 docker compose -f docker/compose.yaml run --rm hy3dforge setup
 docker compose -f docker/compose.yaml run --rm hy3dforge fetch
 docker compose -f docker/compose.yaml up -d
-curl http://127.0.0.1:8070/healthz
+curl http://127.0.0.1:8070/health
 ```
 
 [docker/README.md](docker/README.md) covers what lives in the volume, how to serve a LAN
@@ -482,7 +482,7 @@ api_keys: ["a-long-random-string"]
 
 or, keeping secrets out of the file, `HY3DFORGE_API_KEYS=key1,key2` which overrides it.
 Clients send `X-API-Key: <key>` or `Authorization: Bearer <key>`. Keys are compared in
-constant time. `/healthz` stays open so load balancers can probe it.
+constant time. `/health` stays open so load balancers can probe it.
 
 With no keys configured the API is unauthenticated, which is fine on loopback. **Binding to a
 non-loopback address without keys is refused** - an open generate endpoint is a free GPU for

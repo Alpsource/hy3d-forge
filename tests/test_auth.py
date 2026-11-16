@@ -52,9 +52,9 @@ def test_multiple_keys_all_work(tmp_path):
             assert client.get("/v1/backends", headers={"X-API-Key": key}).status_code == 200
 
 
-def test_healthz_stays_open_for_probes(tmp_path):
+def test_health_stays_open_for_probes(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, [KEY]))) as client:
-        assert client.get("/healthz").status_code == 200
+        assert client.get("/health").status_code == 200
 
 
 def test_job_submission_requires_a_key(tmp_path):

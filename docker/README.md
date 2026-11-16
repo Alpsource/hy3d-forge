@@ -50,8 +50,8 @@ docker compose -f docker/compose.yaml up -d
 Check it:
 
 ```bash
-curl http://127.0.0.1:8070/healthz
-# {"status":"ok","version":"1.1.0"}
+curl http://127.0.0.1:8070/health
+# {"status":"ok","version":"1.2.0"}
 ```
 
 Then set the Unity client's **URL** to `http://127.0.0.1:8070`.

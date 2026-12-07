@@ -68,7 +68,7 @@ hy3d-forge/         this service                          (independent git repo)
 | What | Which |
 | --- | --- |
 | **Python** | **3.10 or newer.** Developed and tested on **3.10.12**; the Docker image uses Ubuntu 22.04's `python3.10`. The backends' own installers want 3.10+ as well, so one interpreter serves both. `pip` refuses an older one, and running from a checkout stops with a message naming the version rather than an ImportError from some dependency. |
-| **GPU** | An **NVIDIA** card. 16 GB of VRAM for Hunyuan3D 2.0, 22 GB for the 2.1 PBR backend. See [Running without an NVIDIA GPU](#running-without-an-nvidia-gpu) before concluding you are shut out. |
+| **GPU** | An **NVIDIA** card. 16 GB of VRAM for Hunyuan3D 2.0, 22 GB for the 2.1 PBR backend. Whatever you have, [tell the config about it](#tell-it-how-much-vram-you-have) before the first job. See [Running without an NVIDIA GPU](#running-without-an-nvidia-gpu) before concluding you are shut out. |
 | **OS** | Linux, or Windows through Docker or WSL2 - the backends ship Linux installers only, and `hy3dforge setup` says so rather than failing halfway. A Mac cannot host a backend; it can drive one over the network, which is the arrangement to prefer anyway. |
 | **Toolchain** | `git`, and `nvcc` plus a C++ compiler, because the backends build CUDA extensions on first install. Docker supplies all of this. |
 | **Disk** | About 50 GB for both backends' virtualenvs and weights. [Where it goes](#the-weights-and-getting-them-in-advance), and how to put it somewhere else. |
@@ -139,13 +139,16 @@ installs, which is why those are the two supported ways to run this on Windows.
    weights now rather than during your first generation - see
    [The weights](#the-weights-and-getting-them-in-advance).
 
-Then point the Unity client's **URL** at `http://127.0.0.1:8070` and generate something.
+Then set [`gpu_total_gib`](#tell-it-how-much-vram-you-have) to your card's VRAM - the
+shipped value is 24 and selection believes it - and point the Unity client's **URL** at
+`http://127.0.0.1:8070`.
 
 Two things that catch people on Windows and nowhere else:
 
 - **Disk.** Everything lands in a Docker volume inside the WSL2 virtual disk on `C:`, and
-  it wants about 50 GB. To put it elsewhere: Docker Desktop → Settings → Resources →
-  Advanced → *Disk image location*.
+  it wants about 50 GB for both backends - nearer 31 GB for the 2.0 backend alone, which
+  is what `setup --backend hy3d2` installs. To put it elsewhere: Docker Desktop →
+  Settings → Resources → Advanced → *Disk image location*.
 - **Memory.** WSL2 helps itself to half your RAM, which is not always enough to load these
   models. If a backend dies without a message, create `%UserProfile%\.wslconfig`:
 
@@ -197,6 +200,72 @@ curl http://127.0.0.1:8070/health
 
 [docker/README.md](docker/README.md) covers what lives in the volume, how to serve a LAN
 and what the usual failures mean.
+
+### Tell it how much VRAM you have
+
+**Do this before the first job, whichever route you took.** The shipped config says
+`gpu_total_gib: 24.0`, and backend selection trusts that number instead of asking the
+driver, so on a smaller card it picks a backend that cannot load and you find out as an
+out-of-memory error several minutes into a generation. `setup` warns when `nvidia-smi`
+disagrees with the config, but a warning is all it is.
+
+Which file the service actually reads depends on how you installed:
+
+| Route | The config that is read |
+| --- | --- |
+| Docker, either OS | `/workspace/config.yaml`, **inside the volume**. It is written from `docker/config.docker.yaml` on the first run, so editing the `config.yaml` in your clone changes nothing. |
+| Native | `config.yaml` in the checkout, the copy you made from `config.example.yaml`. |
+
+Under Docker, with the service stopped:
+
+```bash
+docker compose -f docker/compose.yaml run --rm --entrypoint sh hy3dforge \
+  -c "sed -i 's/^gpu_total_gib: .*/gpu_total_gib: 12.0/' /workspace/config.yaml"
+```
+
+#### Cards below 16 GB
+
+Hunyuan3D 2.0 declares 16 GB and 2.1 declares 22 GB, so a 12 GB card has nothing it is
+allowed to pick: selection answers `no backend fits 12 GiB of VRAM` and stops before
+anything loads. That refusal is deliberate - it beats an out-of-memory error twenty
+minutes into a job.
+
+To try anyway, lower the 2.0 backend's own declaration to match the card:
+
+```yaml
+gpu_total_gib: 12.0
+backends:
+  - name: hy3d2
+    vram_required_gib: 12.0   # shipped as 16.0
+```
+
+Leave `hy3d21` at `22.0`. It has no chance on a small card, and at 22 > 12 it stays
+excluded, which is what makes `auto` resolve to 2.0 rather than to the wrong thing.
+
+What to expect - **measured on nothing, so treat it as an experiment**: shape generation
+alone is around 6 GB and should be comfortable, so turn *Texture* off in the Unity window
+or send `texture=false`. Texturing is the open question. The 2.0 worker runs with
+`enable_model_cpu_offload()`, which keeps the paint weights in system RAM and streams them
+onto the card a module at a time, so the peak is far below the resident footprint and it
+may well fit. Every job reports `peak_vram_gib` in its stats, so you will have a number
+rather than an opinion.
+
+Offloading moves the pressure onto system RAM, which is the other figure to set. A machine
+with 32 GB of RAM and a 12 GB card wants all three of these:
+
+```yaml
+gpu_total_gib: 12.0           # /workspace/config.yaml
+vram_required_gib: 12.0       # on hy3d2 only
+```
+
+```ini
+[wsl2]
+memory=24GB                   # %UserProfile%\.wslconfig, Windows only
+```
+
+24 GB leaves Windows 8 GB and gives the offloaded paint weights somewhere to live; the
+default of half your RAM is 16 GB, which is the usual reason a backend dies without
+printing anything.
 
 ### Native, on Linux
 

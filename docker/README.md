@@ -105,6 +105,7 @@ work from outside, give them a VPN or an SSH tunnel rather than a public port.
 | `setup` fails compiling `custom_rasterizer` | Out of disk in the volume. Each backend needs ~20 GB including weights. |
 | Backend starts, every job fails with CUDA OOM | `gpu_total_gib` is higher than the card really has, so a backend too large for it was selected. |
 | First generation hangs for many minutes | Weights are downloading. Watch `docker compose -f docker/compose.yaml logs -f`, or run `fetch` beforehand next time. |
+| `up -d` says *Started* but nothing answers on 8070 | The container exited and `restart: unless-stopped` keeps retrying it, so `docker compose ps` still looks busy. `docker compose -f docker/compose.yaml logs --tail 30` has the reason. Note that `curl -s` prints nothing at all when the connection is refused - use `curl -i`. |
 | `exec /usr/local/bin/entrypoint.sh: no such file or directory` | The repository was checked out with CRLF line endings on Windows. `.gitattributes` pins them to LF; a clone made before it was added needs `git rm --cached -r . && git reset --hard`. |
 | A backend is killed without a message, on Windows | WSL2 defaults to half the host's RAM. Put `[wsl2]` / `memory=24GB` in `%UserProfile%\.wslconfig`, then `wsl --shutdown`. |
 | `no space left on device` during `setup`, on Windows | The volume lives in the WSL2 disk on `C:`. Move it: Docker Desktop -> Settings -> Resources -> Advanced -> Disk image location. |

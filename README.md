@@ -242,6 +242,11 @@ backends:
 Leave `hy3d21` at `22.0`. It has no chance on a small card, and at 22 > 12 it stays
 excluded, which is what makes `auto` resolve to 2.0 rather than to the wrong thing.
 
+You do not have to install it either. `setup --backend hy3d2` installs the one backend,
+and the service starts with whatever is there, naming in the log what is declared but
+missing. That saves an hour of compiling and about 20 GB for a backend the card cannot
+run.
+
 What to expect - **measured on nothing, so treat it as an experiment**: shape generation
 alone is around 6 GB and should be comfortable, so turn *Texture* off in the Unity window
 or send `texture=false`. Texturing is the open question. The 2.0 worker runs with
